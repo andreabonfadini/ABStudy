@@ -1,0 +1,135 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id                String             @id @default(cuid())
+  email             String             @unique
+  passwordHash      String?
+  name              String?
+  image             String?
+  createdAt         DateTime           @default(now())
+  courses           Course[]
+  sharedCourses     CourseShare[]      @relation("SharedWithUser")
+  sharesCreated     CourseShare[]      @relation("SharesCreated")
+  notes             Note[]
+  progress          ReadingProgress[]
+  settings          UserSettings?
+  lessonCompletions LessonCompletion[]
+}
+
+model UserSettings {
+  id                    String     @id @default(cuid())
+  userId                String     @unique
+  user                  User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  aiProvider            AiProvider @default(groq)
+  ollamaModel           String     @default("llama3.2")
+  groqModel             String     @default("llama-3.3-70b-versatile")
+  groqApiKeyEncrypted   String?
+  groqApiKeyHint        String?
+  onboardingCompletedAt DateTime?
+}
+
+enum AiProvider {
+  ollama
+  groq
+}
+
+model Course {
+  id        String        @id @default(cuid())
+  name      String
+  userId    String
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime      @default(now())
+  pdfs      PdfDocument[]
+  shares    CourseShare[]
+}
+
+model CourseShare {
+  id         String   @id @default(cuid())
+  courseId   String
+  course     Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  userId     String
+  user       User     @relation("SharedWithUser", fields: [userId], references: [id], onDelete: Cascade)
+  sharedById String
+  sharedBy   User     @relation("SharesCreated", fields: [sharedById], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+
+  @@unique([courseId, userId])
+  @@index([userId])
+}
+
+enum PdfStatus {
+  processing
+  ready
+  error
+}
+
+model PdfDocument {
+  id         String            @id @default(cuid())
+  courseId   String
+  course     Course            @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  title      String
+  filePath   String
+  totalPages Int               @default(0)
+  status     PdfStatus         @default(processing)
+  errorMsg   String?  // errore oppure messaggio informativo (es. fallback usato)
+  createdAt  DateTime          @default(now())
+  lessons    Lesson[]
+  notes      Note[]
+  progress   ReadingProgress[]
+}
+
+model Lesson {
+  id        String      @id @default(cuid())
+  pdfId     String
+  pdf       PdfDocument @relation(fields: [pdfId], references: [id], onDelete: Cascade)
+  order     Int
+  title     String
+  summary   String
+  startPage Int
+  endPage   Int
+  completions LessonCompletion[]
+}
+
+model LessonCompletion {
+  id        String   @id @default(cuid())
+  lessonId  String
+  lesson    Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  completed Boolean
+  updatedAt DateTime @updatedAt
+
+  @@unique([lessonId, userId])
+}
+
+model Note {
+  id        String      @id @default(cuid())
+  pdfId     String
+  pdf       PdfDocument @relation(fields: [pdfId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  page      Int
+  content   String      @default("")
+  updatedAt DateTime    @updatedAt
+
+  @@unique([pdfId, userId, page])
+}
+
+model ReadingProgress {
+  id          String      @id @default(cuid())
+  pdfId       String
+  pdf         PdfDocument @relation(fields: [pdfId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  currentPage Int         @default(1)
+  completedAt DateTime?
+
+  @@unique([pdfId, userId])
+}
