@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="public/logo.png" alt="ABStudy" width="280" />
+</p>
+
 # ABStudy
 
 Webapp per organizzare slide universitarie, suddividerle in lezioni via AI locale, leggere PDF con note e tracciare il progresso.
